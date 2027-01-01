@@ -18,7 +18,7 @@ The `OryHydraContainer` is a [Testcontainers](https://testcontainers.com) module
 * Zero-config startup — runs database migration and the Hydra server in a single container.
 * Defaults to an in-container SQLite database, so no external database is needed.
 * Automatic setup of Ory Hydra's admin and public ports.
-* `createOAuth2Client` convenience method to register OAuth 2.0 clients using the Hydra CLI inside the container — no extra HTTP dependencies needed.
+* OAuth 2.0 client registration through the admin API: declare clients on the builder with `client(...)`, or register them on a running container with `createOrReplaceClient(...)` (see [Creating OAuth2 Clients](#creating-oauth2-clients)).
 * Convenient methods to fetch base URIs for both the admin and public endpoints.
 * Convenience URI helpers for essential OAuth 2.0 and OpenID Connect endpoints (see [Convenience URI Methods](#convenience-uri-methods)).
 * Customizable through a builder pattern, allowing configuration of the Docker image, environment variables, and wait strategy.
@@ -64,18 +64,20 @@ First, include the `OryHydraContainer` in your project's `build.gradle`:
 dependencies {
     testImplementation 'com.ardetrick.testcontainers:testcontainers-ory-hydra:0.0.6'
     // Only needed if you use @Testcontainers/@Container annotations (see Basic Usage below)
-    testImplementation 'org.testcontainers:junit-jupiter'
+    testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
 }
 ```
 
-> **Note:** This library does not transitively include `testcontainers-junit-jupiter`. If you want to use the `@Testcontainers` and `@Container` JUnit 5 annotations, you must add the `org.testcontainers:junit-jupiter` dependency yourself. If you use the [Testcontainers BOM](https://java.testcontainers.org/getting_started/#managing-versions-for-multiple-testcontainers-dependencies), the version will be managed for you. The try-with-resources approach does not require this additional dependency.
+> **Note:** This library does not transitively include `testcontainers-junit-jupiter`. If you want to use the `@Testcontainers` and `@Container` annotations, you must add the `org.testcontainers:testcontainers-junit-jupiter` dependency yourself, alongside your project's existing JUnit Jupiter dependency. Gradle needs no version for it because this library brings in the Testcontainers BOM. With Maven, import the [Testcontainers BOM](https://java.testcontainers.org/getting_started/#managing-versions-for-multiple-testcontainers-dependencies) or specify a version. The try-with-resources approach does not require this additional dependency.
 
 ### Basic Usage
 
-The recommended approach uses Testcontainers' JUnit 5 annotations, which handle starting and stopping the container automatically. This requires the `org.testcontainers:junit-jupiter` dependency:
+The recommended approach uses Testcontainers' JUnit 5 annotations, which handle starting and stopping the container automatically. This requires the `org.testcontainers:testcontainers-junit-jupiter` dependency:
 
 ```java
 import com.ardetrick.testcontainers.OryHydraContainer;
+import java.net.URI;
+import org.junit.jupiter.api.Test;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -274,6 +276,7 @@ Using the `Builder` class, you can configure:
 * `dsn(String)`: Set the database connection string (`DSN`, default: SQLite).
 * `env(String, String)`: Set an arbitrary environment variable.
 * `env(Map<String, String>)`: Merge a map of environment variables.
+* `client(Consumer<OAuth2ClientRegistration>)` / `client(Map<String, Object>)`: Declare an OAuth 2.0 client to register once the container has started. Call it again to declare more clients (see [Creating OAuth2 Clients](#creating-oauth2-clients)).
 * `waitStrategy(WaitStrategy)`: Override the readiness wait strategy (defaults to polling `/health/ready`).
 
 ## Creating OAuth2 Clients
@@ -332,7 +335,7 @@ Once the container is started, the following methods provide ready-to-use URIs f
 
 ## Using Ory's Official Java Client
 
-For more advanced interactions with Hydra — such as token introspection, client management, or consent/login request handling — use [Ory's official generated Java client](https://github.com/ory/client-java). Point it at the base URIs provided by the container:
+For administering Hydra, such as managing clients or handling login and consent requests, use [Ory's official generated Java client](https://github.com/ory/client-java). You don't need it for token introspection, which [`introspect(...)`](#validating-tokens-with-introspection) covers. Point the client at the base URIs provided by the container:
 
 ```java
 import sh.ory.ApiClient;
