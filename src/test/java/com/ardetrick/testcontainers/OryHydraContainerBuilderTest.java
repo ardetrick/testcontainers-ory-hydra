@@ -1,8 +1,11 @@
 package com.ardetrick.testcontainers;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
+import java.time.Duration;
 import org.junit.jupiter.api.Test;
+import org.testcontainers.containers.wait.strategy.Wait;
 
 class OryHydraContainerBuilderTest {
 
@@ -109,5 +112,41 @@ class OryHydraContainerBuilderTest {
     assertThatNullPointerException()
         .isThrownBy(() -> builder.waitStrategy(null))
         .withMessage("waitStrategy must not be null");
+  }
+
+  @Test
+  void startupTimeoutDoesNotAffectContainerFromAnotherBuilder() {
+    try (var changed = OryHydraContainer.builder().build();
+        var other = OryHydraContainer.builder().build()) {
+      changed.withStartupTimeout(Duration.ofMillis(1));
+
+      assertStartupTimeout(changed, Duration.ofMillis(1));
+      assertStartupTimeout(other, Duration.ofSeconds(30));
+    }
+  }
+
+  @Test
+  void startupTimeoutDoesNotAffectContainerFromSameBuilder() {
+    var builder = OryHydraContainer.builder();
+    try (var changed = builder.build();
+        var other = builder.build()) {
+      changed.withStartupTimeout(Duration.ofMillis(1));
+
+      assertStartupTimeout(changed, Duration.ofMillis(1));
+      assertStartupTimeout(other, Duration.ofSeconds(30));
+    }
+  }
+
+  @Test
+  void customWaitStrategyIsUsedAsGiven() {
+    var custom = Wait.forListeningPort();
+    try (var container = OryHydraContainer.builder().waitStrategy(custom).build()) {
+      assertThat(container).extracting("waitStrategy").isSameAs(custom);
+    }
+  }
+
+  // Testcontainers has no public accessor for the wait strategy, so this reads its fields by name.
+  private static void assertStartupTimeout(OryHydraContainer container, Duration expected) {
+    assertThat(container).extracting("waitStrategy.startupTimeout").isEqualTo(expected);
   }
 }
