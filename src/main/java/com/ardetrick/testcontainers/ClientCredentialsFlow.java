@@ -6,14 +6,13 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 /**
  * Drives an OAuth 2.0 client-credentials grant (RFC 6749 §4.4) against Hydra.
  *
  * <p>The grant has no end-user, so a successful {@link FlowResult.TokenResponse} never carries an
  * ID token or refresh token. If no client is supplied via {@link #clientId(String)}, an ephemeral
- * client is created for the request.
+ * client is created, and reused by later executions until the requested scopes change.
  */
 public final class ClientCredentialsFlow {
 
@@ -22,6 +21,7 @@ public final class ClientCredentialsFlow {
 
   private String clientId;
   private String clientSecret;
+  private EphemeralClient ephemeralClient;
   private final List<String> scopes = new ArrayList<>();
 
   /**
@@ -78,28 +78,27 @@ public final class ClientCredentialsFlow {
    * @throws HydraFlowException if the request cannot be completed
    */
   public FlowResult execute() {
-    if (clientId == null) {
-      createEphemeralClient();
-    } else if (clientSecret == null) {
-      throw new HydraFlowException("clientSecret must be set when clientId is provided");
+    URI tokenEndpoint = publicBaseUri.resolve("/oauth2/token");
+    if (clientId != null) {
+      if (clientSecret == null) {
+        throw new HydraFlowException("clientSecret must be set when clientId is provided");
+      }
+      return TokenEndpointClient.clientCredentials(tokenEndpoint, clientId, clientSecret, scopes);
     }
+    ephemeralClient =
+        EphemeralClient.reuseOrRegister(
+            ephemeralClient, new AdminClient(Http.newClient(), adminBaseUri), clientSettings());
     return TokenEndpointClient.clientCredentials(
-        publicBaseUri.resolve("/oauth2/token"), clientId, clientSecret, scopes);
+        tokenEndpoint, ephemeralClient.id(), ephemeralClient.secret(), scopes);
   }
 
-  private void createEphemeralClient() {
-    String id = "tc-" + UUID.randomUUID();
-    String secret = UUID.randomUUID().toString();
-    Map<String, Object> registration = new LinkedHashMap<>();
-    registration.put("client_id", id);
-    registration.put("client_secret", secret);
-    registration.put("grant_types", List.of("client_credentials"));
-    registration.put("token_endpoint_auth_method", "client_secret_basic");
+  private Map<String, Object> clientSettings() {
+    Map<String, Object> settings = new LinkedHashMap<>();
+    settings.put("grant_types", List.of("client_credentials"));
+    settings.put("token_endpoint_auth_method", "client_secret_basic");
     if (!scopes.isEmpty()) {
-      registration.put("scope", String.join(" ", scopes));
+      settings.put("scope", String.join(" ", scopes));
     }
-    new AdminClient(Http.newClient(), adminBaseUri).createClient(registration);
-    this.clientId = id;
-    this.clientSecret = secret;
+    return settings;
   }
 }

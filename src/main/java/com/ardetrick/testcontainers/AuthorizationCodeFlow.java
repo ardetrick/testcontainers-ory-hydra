@@ -40,6 +40,10 @@ public final class AuthorizationCodeFlow {
 
   private String clientId;
   private String clientSecret;
+  private EphemeralClient ephemeralClient;
+  // The client used by the most recent execute(), or null if none has run since the user last
+  // supplied credentials.
+  private Credentials executedClient;
   private List<String> scopes = new ArrayList<>(List.of("openid"));
   private String subject = "test-subject";
   private final List<String> audience = new ArrayList<>();
@@ -76,6 +80,7 @@ public final class AuthorizationCodeFlow {
    */
   public AuthorizationCodeFlow clientId(String clientId) {
     this.clientId = clientId;
+    this.executedClient = null;
     return this;
   }
 
@@ -87,6 +92,7 @@ public final class AuthorizationCodeFlow {
    */
   public AuthorizationCodeFlow clientSecret(String clientSecret) {
     this.clientSecret = clientSecret;
+    this.executedClient = null;
     return this;
   }
 
@@ -175,12 +181,12 @@ public final class AuthorizationCodeFlow {
   /**
    * Rejects the login challenge instead of accepting it, producing an error response.
    *
-   * @param error the OAuth error code
-   * @param description a human-readable description
+   * @param error the OAuth error code; must not be {@code null}
+   * @param description a human-readable description, or {@code null} for none
    * @return this flow
    */
   public AuthorizationCodeFlow rejectLogin(String error, String description) {
-    this.rejectLoginError = error;
+    this.rejectLoginError = Objects.requireNonNull(error, "error must not be null");
     this.rejectLoginDescription = description;
     return this;
   }
@@ -188,12 +194,12 @@ public final class AuthorizationCodeFlow {
   /**
    * Rejects the consent challenge instead of accepting it, producing an error response.
    *
-   * @param error the OAuth error code
-   * @param description a human-readable description
+   * @param error the OAuth error code; must not be {@code null}
+   * @param description a human-readable description, or {@code null} for none
    * @return this flow
    */
   public AuthorizationCodeFlow rejectConsent(String error, String description) {
-    this.rejectConsentError = error;
+    this.rejectConsentError = Objects.requireNonNull(error, "error must not be null");
     this.rejectConsentDescription = description;
     return this;
   }
@@ -240,11 +246,13 @@ public final class AuthorizationCodeFlow {
             .build();
     AdminClient admin = new AdminClient(http, adminBaseUri);
 
-    resolveClient(admin);
+    Credentials client = resolveClient(admin);
+    executedClient = client;
 
     String state = UUID.randomUUID().toString();
     String codeVerifier = usePkce || publicClient ? randomUrlSafe() : null;
-    URI current = buildAuthorizeUri(state, codeVerifier == null ? null : s256(codeVerifier));
+    URI current =
+        buildAuthorizeUri(client.id(), state, codeVerifier == null ? null : s256(codeVerifier));
     // A path-bearing issuer (Hydra behind a gateway in production) prefixes every issuer-derived
     // redirect with a path the container does not serve; learn it once so rewrites can strip it.
     String issuerPathPrefix =
@@ -265,7 +273,7 @@ public final class AuthorizationCodeFlow {
       } else if (query.containsKey("consent_challenge")) {
         current = rewrite(answerConsent(admin, query.get("consent_challenge")), issuerPathPrefix);
       } else if (isRedirectUri(location)) {
-        return exchangeCode(query, state, codeVerifier);
+        return exchangeCode(client, query, state, codeVerifier);
       } else {
         current = rewrite(location, issuerPathPrefix);
       }
@@ -282,20 +290,30 @@ public final class AuthorizationCodeFlow {
    * or pre-set {@link #clientId(String)} (and {@link #clientSecret(String)}, unless {@link
    * #publicClient(boolean)}) to refresh a token minted elsewhere by that client.
    *
+   * <p>The client is the one the most recent {@link #execute()} ran as. Executing again after
+   * changing the scopes, audience, redirect URI or {@link #publicClient(boolean)} registers a new
+   * ephemeral client, so refresh a token before then; supply a client to keep the same one
+   * throughout.
+   *
    * @param refreshToken the refresh token to exchange
    * @return a {@link FlowResult.TokenResponse} on success, or a {@link OAuthError} (e.g. {@code
    *     invalid_grant} for an unknown, expired, or already-rotated refresh token)
    * @throws HydraFlowException if no client is resolved or the request cannot be completed
    */
   public FlowResult refresh(String refreshToken) {
-    if (clientId == null) {
+    Credentials client =
+        executedClient != null ? executedClient : new Credentials(clientId, clientSecret);
+    if (client.id() == null) {
       throw new HydraFlowException(
           "No client resolved: call execute() first, or set clientId() to refresh with a known"
               + " client");
     }
     return TokenEndpointClient.refreshToken(
-        publicBaseUri.resolve("/oauth2/token"), clientId, clientSecret, refreshToken);
+        publicBaseUri.resolve("/oauth2/token"), client.id(), client.secret(), refreshToken);
   }
+
+  /** The client a request runs as; {@code secret} is {@code null} for a public client. */
+  private record Credentials(String id, String secret) {}
 
   private static URI followRedirect(HttpClient http, URI current) {
     HttpResponse<String> response = Http.send(http, HttpRequest.newBuilder(current).GET().build());
@@ -327,7 +345,8 @@ public final class AuthorizationCodeFlow {
             challenge, new ArrayList<>(scopes), new ArrayList<>(audience), session());
   }
 
-  private FlowResult exchangeCode(Map<String, String> query, String state, String codeVerifier) {
+  private FlowResult exchangeCode(
+      Credentials client, Map<String, String> query, String state, String codeVerifier) {
     if (!state.equals(query.get("state"))) {
       throw new HydraFlowException("State mismatch in authorization response");
     }
@@ -337,14 +356,15 @@ public final class AuthorizationCodeFlow {
     }
     return TokenEndpointClient.authorizationCode(
         publicBaseUri.resolve("/oauth2/token"),
-        clientId,
-        clientSecret,
+        client.id(),
+        client.secret(),
         code,
         redirectUri,
         codeVerifier);
   }
 
-  private void resolveClient(AdminClient admin) {
+  /** Resolves the client to run as, registering an ephemeral one if none was supplied. */
+  private Credentials resolveClient(AdminClient admin) {
     if (publicClient && clientSecret != null) {
       throw new HydraFlowException("public clients have no client secret");
     }
@@ -352,28 +372,24 @@ public final class AuthorizationCodeFlow {
       if (clientSecret == null && !publicClient) {
         throw new HydraFlowException("clientSecret must be set when clientId is provided");
       }
-      return;
+      return new Credentials(clientId, clientSecret);
     }
-    String id = "tc-" + UUID.randomUUID();
-    Map<String, Object> registration = new LinkedHashMap<>();
-    registration.put("client_id", id);
-    registration.put("grant_types", List.of("authorization_code", "refresh_token"));
-    registration.put("response_types", List.of("code"));
-    registration.put("redirect_uris", List.of(redirectUri));
-    registration.put("scope", String.join(" ", scopes));
-    if (publicClient) {
-      registration.put("token_endpoint_auth_method", "none");
-    } else {
-      String secret = UUID.randomUUID().toString();
-      registration.put("client_secret", secret);
-      registration.put("token_endpoint_auth_method", "client_secret_basic");
-      this.clientSecret = secret;
-    }
+    ephemeralClient =
+        EphemeralClient.reuseOrRegister(ephemeralClient, admin, ephemeralClientSettings());
+    return new Credentials(ephemeralClient.id(), ephemeralClient.secret());
+  }
+
+  private Map<String, Object> ephemeralClientSettings() {
+    Map<String, Object> settings = new LinkedHashMap<>();
+    settings.put("grant_types", List.of("authorization_code", "refresh_token"));
+    settings.put("response_types", List.of("code"));
+    settings.put("redirect_uris", List.of(redirectUri));
+    settings.put("scope", String.join(" ", scopes));
+    settings.put("token_endpoint_auth_method", publicClient ? "none" : "client_secret_basic");
     if (!audience.isEmpty()) {
-      registration.put("audience", new ArrayList<>(audience));
+      settings.put("audience", new ArrayList<>(audience));
     }
-    admin.createClient(registration);
-    this.clientId = id;
+    return settings;
   }
 
   private Map<String, Object> session() {
@@ -387,7 +403,7 @@ public final class AuthorizationCodeFlow {
     return session;
   }
 
-  private URI buildAuthorizeUri(String state, String codeChallenge) {
+  private URI buildAuthorizeUri(String clientId, String state, String codeChallenge) {
     StringBuilder query = new StringBuilder();
     query.append("client_id=").append(Http.encode(clientId));
     query.append("&response_type=code");
