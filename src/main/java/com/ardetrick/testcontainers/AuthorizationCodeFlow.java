@@ -240,7 +240,7 @@ public final class AuthorizationCodeFlow {
    */
   public FlowResult execute() {
     HttpClient http =
-        HttpClient.newBuilder()
+        Http.newClientBuilder()
             .cookieHandler(new CookieManager())
             .followRedirects(HttpClient.Redirect.NEVER)
             .build();

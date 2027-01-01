@@ -6,16 +6,42 @@ import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 
 /** Small HTTP helpers shared by the OAuth flows. */
 final class Http {
 
+  static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
+  static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(30);
+
   private Http() {}
 
+  static HttpClient newClient() {
+    return newClientBuilder().build();
+  }
+
+  /** Returns a builder with the connect timeout set, for callers that need further options. */
+  static HttpClient.Builder newClientBuilder() {
+    return HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT);
+  }
+
   static HttpResponse<String> send(HttpClient http, HttpRequest request) {
+    return send(http, request, REQUEST_TIMEOUT);
+  }
+
+  /**
+   * Sends the request, allowing {@code timeout} for the response headers to arrive. Reading the
+   * body is not necessarily covered; that depends on the JDK.
+   */
+  static HttpResponse<String> send(HttpClient http, HttpRequest request, Duration timeout) {
+    HttpRequest timedRequest =
+        HttpRequest.newBuilder(request, (name, value) -> true).timeout(timeout).build();
     try {
-      return http.send(request, HttpResponse.BodyHandlers.ofString());
+      return http.send(timedRequest, HttpResponse.BodyHandlers.ofString());
+    } catch (HttpTimeoutException e) {
+      throw new HydraFlowException("Request to " + request.uri() + " timed out", e);
     } catch (IOException e) {
       throw new HydraFlowException("Request to " + request.uri() + " failed", e);
     } catch (InterruptedException e) {

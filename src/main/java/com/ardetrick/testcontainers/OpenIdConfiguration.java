@@ -1,7 +1,6 @@
 package com.ardetrick.testcontainers;
 
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.Collections;
@@ -46,7 +45,7 @@ public record OpenIdConfiguration(
   public static OpenIdConfiguration fetch(URI publicBaseUri) {
     HttpResponse<String> response =
         Http.send(
-            HttpClient.newHttpClient(),
+            Http.newClient(),
             HttpRequest.newBuilder(publicBaseUri.resolve("/.well-known/openid-configuration"))
                 .header("Accept", "application/json")
                 .GET()

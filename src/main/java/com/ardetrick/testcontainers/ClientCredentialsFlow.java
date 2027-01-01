@@ -1,7 +1,6 @@
 package com.ardetrick.testcontainers;
 
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -88,9 +87,7 @@ public final class ClientCredentialsFlow {
     }
     ephemeralClient =
         EphemeralClient.reuseOrRegister(
-            ephemeralClient,
-            new AdminClient(HttpClient.newHttpClient(), adminBaseUri),
-            clientSettings());
+            ephemeralClient, new AdminClient(Http.newClient(), adminBaseUri), clientSettings());
     return TokenEndpointClient.clientCredentials(
         tokenEndpoint, ephemeralClient.id(), ephemeralClient.secret(), scopes);
   }

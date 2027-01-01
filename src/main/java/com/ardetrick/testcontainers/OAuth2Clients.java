@@ -33,7 +33,7 @@ final class OAuth2Clients {
       throw new HydraFlowException(
           "client registration requires a non-blank client_id so it can be upserted deterministically");
     }
-    HttpClient http = HttpClient.newHttpClient();
+    HttpClient http = Http.newClient();
     String body = JsonWriter.write(registration);
 
     HttpResponse<String> created =

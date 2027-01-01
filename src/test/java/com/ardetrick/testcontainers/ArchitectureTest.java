@@ -13,6 +13,9 @@ import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 
 @AnalyzeClasses(
     packages = "com.ardetrick.testcontainers",
@@ -40,6 +43,21 @@ class ArchitectureTest {
           .dependOnClassesThat(
               resideInAnyPackage("org.testcontainers..", "com.github.dockerjava..")
                   .or(belongToAnyOf(OryHydraContainer.class)));
+
+  /** {@link Http} applies the timeouts, so a client created or used elsewhere could hang a test. */
+  @ArchTest
+  static final ArchRule only_http_creates_clients_and_sends_requests =
+      noClasses()
+          .that(not(belongToAnyOf(Http.class)))
+          .should()
+          .callMethod(HttpClient.class, "newHttpClient")
+          .orShould()
+          .callMethod(HttpClient.class, "newBuilder")
+          .orShould()
+          .callMethod(HttpClient.class, "send", HttpRequest.class, HttpResponse.BodyHandler.class)
+          .orShould()
+          .callMethod(
+              HttpClient.class, "sendAsync", HttpRequest.class, HttpResponse.BodyHandler.class);
 
   /**
    * Everything other than the container and the flow API is an implementation detail — in
