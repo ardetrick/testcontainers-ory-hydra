@@ -175,12 +175,12 @@ public final class AuthorizationCodeFlow {
   /**
    * Rejects the login challenge instead of accepting it, producing an error response.
    *
-   * @param error the OAuth error code
-   * @param description a human-readable description
+   * @param error the OAuth error code; must not be {@code null}
+   * @param description a human-readable description, or {@code null} for none
    * @return this flow
    */
   public AuthorizationCodeFlow rejectLogin(String error, String description) {
-    this.rejectLoginError = error;
+    this.rejectLoginError = Objects.requireNonNull(error, "error must not be null");
     this.rejectLoginDescription = description;
     return this;
   }
@@ -188,12 +188,12 @@ public final class AuthorizationCodeFlow {
   /**
    * Rejects the consent challenge instead of accepting it, producing an error response.
    *
-   * @param error the OAuth error code
-   * @param description a human-readable description
+   * @param error the OAuth error code; must not be {@code null}
+   * @param description a human-readable description, or {@code null} for none
    * @return this flow
    */
   public AuthorizationCodeFlow rejectConsent(String error, String description) {
-    this.rejectConsentError = error;
+    this.rejectConsentError = Objects.requireNonNull(error, "error must not be null");
     this.rejectConsentDescription = description;
     return this;
   }
