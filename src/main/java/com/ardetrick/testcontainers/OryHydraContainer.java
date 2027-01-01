@@ -34,11 +34,6 @@ public class OryHydraContainer extends GenericContainer<OryHydraContainer> {
   // their challenge query parameter, so these hosts are never actually contacted.
   static final String DEFAULT_URLS_LOGIN = "http://hydra-login.invalid/login";
   static final String DEFAULT_URLS_CONSENT = "http://hydra-consent.invalid/consent";
-  static final WaitStrategy DEFAULT_WAIT_STRATEGY =
-      Wait.forHttp("/health/ready")
-          .forPort(HYDRA_ADMIN_PORT)
-          .forStatusCode(200)
-          .withStartupTimeout(Duration.ofSeconds(30));
 
   /**
    * Creates a builder for configuring a Hydra container.
@@ -47,6 +42,15 @@ public class OryHydraContainer extends GenericContainer<OryHydraContainer> {
    */
   public static Builder builder() {
     return new Builder();
+  }
+
+  // Wait strategies are mutable (startup timeout, target container), so each container needs its
+  // own instance.
+  private static WaitStrategy defaultWaitStrategy() {
+    return Wait.forHttp("/health/ready")
+        .forPort(HYDRA_ADMIN_PORT)
+        .forStatusCode(200)
+        .withStartupTimeout(Duration.ofSeconds(30));
   }
 
   private final List<Map<String, Object>> declaredClients;
@@ -414,7 +418,8 @@ public class OryHydraContainer extends GenericContainer<OryHydraContainer> {
 
     private DockerImageName image = DEFAULT_IMAGE;
     private Map<String, String> env = new HashMap<>();
-    private WaitStrategy waitStrategy = DEFAULT_WAIT_STRATEGY;
+    // Null until overridden; build() then creates a new default for each container.
+    private WaitStrategy waitStrategy;
     private final List<Map<String, Object>> clients = new ArrayList<>();
 
     /**
@@ -619,7 +624,8 @@ public class OryHydraContainer extends GenericContainer<OryHydraContainer> {
      * @return configured but not yet started {@link OryHydraContainer}
      */
     public OryHydraContainer build() {
-      return new OryHydraContainer(image, new HashMap<>(env), waitStrategy, List.copyOf(clients));
+      WaitStrategy strategy = waitStrategy != null ? waitStrategy : defaultWaitStrategy();
+      return new OryHydraContainer(image, new HashMap<>(env), strategy, List.copyOf(clients));
     }
   }
 }
