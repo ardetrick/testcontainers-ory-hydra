@@ -24,13 +24,14 @@ final class OAuth2Clients {
    * @param adminBaseUri the admin API base URI
    * @param registration Hydra client JSON as a map (nested values allowed); must contain {@code
    *     client_id}
-   * @throws HydraFlowException if {@code client_id} is missing or the request fails
+   * @throws HydraFlowException if {@code client_id} is missing or blank, or the request fails
    */
   public static void createOrReplace(URI adminBaseUri, Map<String, Object> registration) {
     Object clientId = registration.get("client_id");
-    if (clientId == null) {
+    // Hydra would register a blank client_id under a random ID instead of rejecting it.
+    if (clientId == null || clientId.toString().isBlank()) {
       throw new HydraFlowException(
-          "client registration requires a client_id so it can be upserted deterministically");
+          "client registration requires a non-blank client_id so it can be upserted deterministically");
     }
     HttpClient http = Http.newClient();
     String body = JsonWriter.write(registration);
@@ -51,7 +52,8 @@ final class OAuth2Clients {
           Http.send(
               http,
               HttpRequest.newBuilder(
-                      adminBaseUri.resolve("/admin/clients/" + Http.encode(clientId.toString())))
+                      adminBaseUri.resolve(
+                          "/admin/clients/" + Http.encodePathSegment(clientId.toString())))
                   .header("Content-Type", "application/json")
                   .header("Accept", "application/json")
                   .PUT(HttpRequest.BodyPublishers.ofString(body))

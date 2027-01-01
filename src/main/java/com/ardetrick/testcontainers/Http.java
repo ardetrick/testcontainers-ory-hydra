@@ -50,8 +50,22 @@ final class Http {
     }
   }
 
+  /**
+   * Form-encodes the value (space becomes {@code +}), for form bodies, query strings and Basic
+   * credentials. Use {@link #encodePathSegment} for paths, where {@code +} is a literal plus.
+   */
   static String encode(String value) {
     return URLEncoder.encode(value, StandardCharsets.UTF_8);
+  }
+
+  /** Percent-encodes the value for use as a single URI path segment. */
+  static String encodePathSegment(String value) {
+    // "." and ".." would be normalized away as relative path segments if left as they are.
+    if (value.equals(".") || value.equals("..")) {
+      return value.replace(".", "%2E");
+    }
+    // A literal plus is already %2B at this point, so every remaining "+" stands for a space.
+    return encode(value).replace("+", "%20");
   }
 
   static String decode(String value) {
