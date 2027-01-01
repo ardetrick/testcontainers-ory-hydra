@@ -103,8 +103,8 @@ publishing {
                     }
                 }
                 scm {
-                    connection.set("scm:git:git@github.com:ardetrick/testcontainers-ory-hydra/.git")
-                    developerConnection.set("scm:git:ssh:git@github.com:ardetrick/testcontainers-ory-hydra/.git")
+                    connection.set("scm:git:https://github.com/ardetrick/testcontainers-ory-hydra.git")
+                    developerConnection.set("scm:git:ssh://git@github.com/ardetrick/testcontainers-ory-hydra.git")
                     url.set("https://github.com/ardetrick/testcontainers-ory-hydra/")
                 }
             }
