@@ -1,7 +1,6 @@
 package com.ardetrick.testcontainers;
 
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.Collections;
@@ -37,7 +36,7 @@ public record IntrospectionResponse(
   public static IntrospectionResponse request(URI adminBaseUri, String token) {
     HttpResponse<String> response =
         Http.send(
-            HttpClient.newHttpClient(),
+            Http.newClient(),
             HttpRequest.newBuilder(adminBaseUri.resolve("/admin/oauth2/introspect"))
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .header("Accept", "application/json")

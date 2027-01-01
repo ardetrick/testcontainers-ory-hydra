@@ -1,7 +1,6 @@
 package com.ardetrick.testcontainers;
 
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -99,7 +98,7 @@ public final class ClientCredentialsFlow {
     if (!scopes.isEmpty()) {
       registration.put("scope", String.join(" ", scopes));
     }
-    new AdminClient(HttpClient.newHttpClient(), adminBaseUri).createClient(registration);
+    new AdminClient(Http.newClient(), adminBaseUri).createClient(registration);
     this.clientId = id;
     this.clientSecret = secret;
   }

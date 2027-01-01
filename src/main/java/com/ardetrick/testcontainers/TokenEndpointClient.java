@@ -3,7 +3,6 @@ package com.ardetrick.testcontainers;
 import com.ardetrick.testcontainers.FlowResult.OAuthError;
 import com.ardetrick.testcontainers.FlowResult.TokenResponse;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -76,8 +75,7 @@ final class TokenEndpointClient {
     }
     HttpResponse<String> response =
         Http.send(
-            HttpClient.newHttpClient(),
-            request.POST(HttpRequest.BodyPublishers.ofString(form)).build());
+            Http.newClient(), request.POST(HttpRequest.BodyPublishers.ofString(form)).build());
 
     Map<String, Object> json;
     try {
