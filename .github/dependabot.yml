@@ -1,10 +1,36 @@
 version: 2
+# The groups only apply to version updates. Security updates ignore the schedule and get their own PRs.
 updates:
   - package-ecosystem: "gradle"
     directory: "/"
     schedule:
       interval: "weekly"
+    ignore:
+      # JReleaser doesn't work with JGit 7+, see the pin in build.gradle.kts. Remove this along with
+      # the pin once https://github.com/jreleaser/jreleaser/issues/1643 is fixed.
+      - dependency-name: "org.eclipse.jgit:org.eclipse.jgit"
+        update-types: ["version-update:semver-major"]
+    groups:
+      # Major updates get their own PRs so that one breaking bump doesn't block the rest.
+      build-and-test-tooling:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        exclude-patterns:
+          # API dependency that affects users of this library.
+          - "org.testcontainers:*"
+          # Pinned for JReleaser, so a bad bump shouldn't block the group.
+          - "org.eclipse.jgit:*"
+        update-types:
+          - "minor"
+          - "patch"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      # No update-types, so major updates are grouped too.
+      github-actions:
+        applies-to: version-updates
+        patterns:
+          - "*"
