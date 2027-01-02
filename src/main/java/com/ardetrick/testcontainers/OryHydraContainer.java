@@ -65,9 +65,8 @@ public class OryHydraContainer extends GenericContainer<OryHydraContainer> {
     this.withEnv(env);
     this.withExposedPorts(HYDRA_ADMIN_PORT, HYDRA_PUBLIC_PORT);
     // Override the image entrypoint so we can run migration before serving.
-    this.withCreateContainerCmdModifier(
-        cmd ->
-            cmd.withEntrypoint("sh", "-c", "hydra migrate sql -e --yes && hydra serve all --dev"));
+    this.withCreateContainerCmdModifier(cmd ->
+        cmd.withEntrypoint("sh", "-c", "hydra migrate sql -e --yes && hydra serve all --dev"));
     this.waitingFor(waitStrategy);
   }
 
