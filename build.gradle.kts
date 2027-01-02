@@ -15,7 +15,6 @@ buildscript {
 plugins {
     `maven-publish`
     `java-library`
-    alias(libs.plugins.freefair.lombok)
     alias(libs.plugins.jreleaser)
     alias(libs.plugins.spotless)
 }
