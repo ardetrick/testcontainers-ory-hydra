@@ -17,9 +17,38 @@ permissions:
   contents: read
 
 jobs:
+  # Compiles for JDK 17 and runs the tests on each supported LTS release.
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        java: [17, 21, 25]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The last version listed becomes the default, so Gradle itself always runs on JDK 21.
+      - name: Set up JDK ${{ matrix.java }} for tests and 21 for Gradle
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: |
+            ${{ matrix.java }}
+            21
+          distribution: 'temurin'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: test on JDK ${{ matrix.java }}
+        run: ./gradlew test -PtestJavaVersion=${{ matrix.java }} --no-daemon
+
+  # The repository ruleset requires a check named "build", so this job also gates on the test
+  # matrix. always() is needed because a skipped required check counts as passing.
   build:
+    needs: test
+    if: always()
     runs-on: ubuntu-latest
     steps:
+      - name: require tests to pass on every JDK
+        if: needs.test.result != 'success'
+        run: exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # JDK 21 is required to run google-java-format via Spotless.
       # The Gradle java toolchain targets JDK 17 for compilation.
@@ -31,7 +60,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: build
-        run: ./gradlew build --no-daemon
+        run: ./gradlew build -x test --no-daemon
       # Catches buildscript classpath conflicts (e.g. the Spotless/JReleaser JGit collision,
       # https://github.com/jreleaser/jreleaser/issues/1643) that otherwise surface only when
       # release tasks run on publish day. The dummy values satisfy config validation; no
