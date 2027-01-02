@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 public class OryHydraContainerIntrospectionAndDiscoveryTest {
@@ -18,7 +19,7 @@ public class OryHydraContainerIntrospectionAndDiscoveryTest {
               .authorizationCodeFlow()
               .scopes("openid")
               .subject("introspected-user")
-              .accessTokenClaims(Map.of("dept", "engineering"))
+              .accessTokenClaims(Map.of("dept", "engineering", "roles", Set.of("admin")))
               .execute();
       var token = (FlowResult.TokenResponse) result;
 
@@ -28,7 +29,8 @@ public class OryHydraContainerIntrospectionAndDiscoveryTest {
       assertThat(introspection.scope()).contains("openid");
       assertThat(introspection.clientId()).isNotBlank();
       // Custom access-token session claims surface under "ext" — nested JSON.
-      assertThat(introspection.raw().get("ext")).isEqualTo(Map.of("dept", "engineering"));
+      assertThat(introspection.raw().get("ext"))
+          .isEqualTo(Map.of("dept", "engineering", "roles", List.of("admin")));
 
       // Unknown tokens introspect as inactive rather than throwing.
       assertThat(container.introspect("not-a-real-token").active()).isFalse();
