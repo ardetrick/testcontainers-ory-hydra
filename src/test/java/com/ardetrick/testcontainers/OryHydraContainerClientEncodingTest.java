@@ -54,19 +54,18 @@ public class OryHydraContainerClientEncodingTest {
   }
 
   private static void register(String clientId, String secret, String authMethod) {
-    HYDRA.createOrReplaceClient(
-        client -> {
-          client
-              .clientId(clientId)
-              .grantTypes("client_credentials", "authorization_code", "refresh_token")
-              .responseTypes("code")
-              .redirectUris("http://localhost/callback")
-              .scope("openid", "offline_access")
-              .tokenEndpointAuthMethod(authMethod);
-          if (secret != null) {
-            client.clientSecret(secret);
-          }
-        });
+    HYDRA.createOrReplaceClient(client -> {
+      client
+          .clientId(clientId)
+          .grantTypes("client_credentials", "authorization_code", "refresh_token")
+          .responseTypes("code")
+          .redirectUris("http://localhost/callback")
+          .scope("openid", "offline_access")
+          .tokenEndpointAuthMethod(authMethod);
+      if (secret != null) {
+        client.clientSecret(secret);
+      }
+    });
   }
 
   private static void assertIssuedTo(String clientId, FlowResult result) {
