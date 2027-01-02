@@ -369,6 +369,8 @@ $ cd testcontainers-ory-hydra
 $ gradlew.bat clean build
 ```
 
+Tests run on JDK 17 by default. To run them on another JDK, pass its version, for example `./gradlew test -PtestJavaVersion=25`.
+
 ## Contributing
 
 We welcome contributions! Please submit pull requests or open issues for feedback.
