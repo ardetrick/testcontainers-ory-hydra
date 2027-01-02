@@ -1,7 +1,6 @@
 [versions]
 archunit = "1.5.1"
 assertj = "3.27.7"
-freefairLombok = "9.8.3"
 googleJavaFormat = "1.34.1"
 jreleaser = "1.27.0"
 junit = "6.1.3"
@@ -19,6 +18,5 @@ testcontainers-bom = { module = "org.testcontainers:testcontainers-bom", version
 testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-junit-jupiter" }
 
 [plugins]
-freefair-lombok = { id = "io.freefair.lombok", version.ref = "freefairLombok" }
 jreleaser = { id = "org.jreleaser", version.ref = "jreleaser" }
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
