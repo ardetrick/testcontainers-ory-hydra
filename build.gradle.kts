@@ -70,9 +70,16 @@ tasks.test {
     // Runs the tests on another JDK (-PtestJavaVersion=25) without changing the compile target.
     // Unset, they run on the toolchain JDK. The version is a task input, so results are cached
     // separately per JDK.
-    providers.gradleProperty("testJavaVersion").orNull?.let {
-        javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(it)) })
-    }
+    javaLauncher.set(
+        javaToolchains.launcherFor {
+            languageVersion.set(
+                providers
+                    .gradleProperty("testJavaVersion")
+                    .map(JavaLanguageVersion::of)
+                    .orElse(java.toolchain.languageVersion),
+            )
+        },
+    )
     // The suite is one-container-per-test and fully independent; parallel forks cut wall time
     // on cache-miss runs (warm runs skip test execution entirely via the build cache).
     maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
