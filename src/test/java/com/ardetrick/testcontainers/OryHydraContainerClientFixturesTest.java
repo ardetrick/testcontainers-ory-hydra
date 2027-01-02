@@ -19,16 +19,15 @@ public class OryHydraContainerClientFixturesTest {
                     "grant_types", List.of("client_credentials"),
                     "token_endpoint_auth_method", "client_secret_basic",
                     "scope", "read"))
-            .client(
-                client ->
-                    client
-                        .clientId("fixture-web-app")
-                        .clientSecret("web-secret")
-                        .grantTypes("authorization_code", "refresh_token")
-                        .responseTypes("code")
-                        .redirectUris("http://localhost/callback")
-                        .tokenEndpointAuthMethod("client_secret_basic")
-                        .scope("openid"))
+            .client(client ->
+                client
+                    .clientId("fixture-web-app")
+                    .clientSecret("web-secret")
+                    .grantTypes("authorization_code", "refresh_token")
+                    .responseTypes("code")
+                    .redirectUris("http://localhost/callback")
+                    .tokenEndpointAuthMethod("client_secret_basic")
+                    .scope("openid"))
             .build()) {
       container.start();
 
@@ -53,14 +52,13 @@ public class OryHydraContainerClientFixturesTest {
 
       // Mid-test registration on the running container: a client that was not declared
       // up front becomes usable immediately — the shared-container use case.
-      container.createOrReplaceClient(
-          client ->
-              client
-                  .clientId("mid-test-app")
-                  .clientSecret("mid-test-secret")
-                  .grantTypes("client_credentials")
-                  .tokenEndpointAuthMethod("client_secret_basic")
-                  .scope("read"));
+      container.createOrReplaceClient(client ->
+          client
+              .clientId("mid-test-app")
+              .clientSecret("mid-test-secret")
+              .grantTypes("client_credentials")
+              .tokenEndpointAuthMethod("client_secret_basic")
+              .scope("read"));
       var midTest =
           container
               .clientCredentialsFlow()

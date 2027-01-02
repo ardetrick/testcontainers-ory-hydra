@@ -23,7 +23,11 @@ spotless {
     java {
         // Requires JDK 21+ to run. Gradle must be invoked with JDK 21 even though
         // the java toolchain targets JDK 17 for compilation.
-        googleJavaFormat(libs.versions.googleJavaFormat.get())
+        googleJavaFormat(
+            libs.google.java.format
+                .get()
+                .version,
+        )
         formatAnnotations()
         removeUnusedImports()
         trimTrailingWhitespace()
