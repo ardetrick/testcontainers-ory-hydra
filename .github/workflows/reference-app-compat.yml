@@ -1,7 +1,11 @@
-# Pre-release compatibility check: builds the reference implementation
+# Compatibility check: builds the reference implementation
 # (ory-hydra-refrence-java) against this library, both as last published and as
-# checked out. Manual-dispatch only — a failure here is fixed in the reference
-# repo, so this must never gate merges in this repo.
+# checked out. Runs weekly against main, and on demand for any ref (e.g. before a
+# release). A failure here is fixed in the reference repo, so this must never gate
+# merges in this repo: do not add push or pull_request triggers.
+#
+# GitHub disables the schedule after 60 days without repository activity. Turn it
+# back on with: gh workflow enable reference-app-compat.yml
 #
 # The against-this-checkout job runs in two lint modes:
 #   - lenient red = this checkout actually breaks the reference app.
@@ -11,6 +15,9 @@ name: Reference App Compatibility
 
 on:
   workflow_dispatch:
+  schedule:
+    # Mondays at 09:23 UTC, off the hour because GitHub delays or drops runs at busy times.
+    - cron: '23 9 * * 1'
 
 permissions:
   contents: read
@@ -77,7 +84,7 @@ jobs:
         with:
           repository: ardetrick/ory-hydra-refrence-java
           path: reference-app
-      - name: Check out this library (dispatched ref)
+      - name: Check out this library (dispatched ref, or main when scheduled)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: library
