@@ -120,7 +120,8 @@ public final class OAuth2ClientRegistration {
    * method, including Hydra-specific ones. Overrides a previously set value for the same key.
    *
    * @param key the Hydra client JSON key
-   * @param value the value (primitives, {@code List}, and nested {@code Map} values are allowed)
+   * @param value the value (primitives, {@code Collection}, and nested {@code Map} values are
+   *     allowed)
    * @return this registration
    */
   public OAuth2ClientRegistration put(String key, Object value) {

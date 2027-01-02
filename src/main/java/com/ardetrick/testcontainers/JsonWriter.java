@@ -1,15 +1,15 @@
 package com.ardetrick.testcontainers;
 
-import java.util.List;
+import java.util.Collection;
 import java.util.Locale;
 import java.util.Map;
 
 /**
  * Minimal JSON writer for request bodies.
  *
- * <p>Supports the JSON value types needed by Hydra's admin API: {@link Map} (objects), {@link List}
- * (arrays), {@link String}, {@link Number}, {@link Boolean}, and {@code null}. Kept dependency-free
- * on purpose, mirroring {@link Json}.
+ * <p>Supports the JSON value types needed by Hydra's admin API: {@link Map} (objects), {@link
+ * Collection} (arrays, in iteration order), {@link String}, {@link Number}, {@link Boolean}, and
+ * {@code null}. Kept dependency-free on purpose, mirroring {@link Json}.
  */
 final class JsonWriter {
 
@@ -39,8 +39,8 @@ final class JsonWriter {
       sb.append(n);
     } else if (value instanceof Map<?, ?> map) {
       appendObject(sb, map);
-    } else if (value instanceof List<?> list) {
-      appendArray(sb, list);
+    } else if (value instanceof Collection<?> collection) {
+      appendArray(sb, collection);
     } else {
       throw new IllegalArgumentException(
           "Unsupported JSON value type: " + value.getClass().getName());
@@ -62,10 +62,10 @@ final class JsonWriter {
     sb.append('}');
   }
 
-  private static void appendArray(StringBuilder sb, List<?> list) {
+  private static void appendArray(StringBuilder sb, Collection<?> collection) {
     sb.append('[');
     boolean first = true;
-    for (Object item : list) {
+    for (Object item : collection) {
       if (!first) {
         sb.append(',');
       }
